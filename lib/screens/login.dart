@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -37,7 +38,7 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
-  // 🔹 SIGN UP FUNCTION (FIXED)
+  // 🔹 SIGN UP FUNCTION (FIXED + SECURE)
   Future<void> signUpUser() async {
     if (nameController.text.isEmpty ||
         phoneController.text.isEmpty ||
@@ -50,29 +51,37 @@ class _LoginScreenState extends State<LoginScreen>
     }
 
     try {
-      await FirebaseFirestore.instance.collection('users').add({
-        'name': nameController.text.trim(),
-        'phone': phoneController.text.trim(),
-        'email': emailController.text.trim(),
-        'password': passwordController.text.trim(),
-        'createdAt': Timestamp.now(),
-      });
+      // ✅ CREATE USER WITH AUTH
+      UserCredential userCredential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(
+            email: emailController.text.trim(),
+            password: passwordController.text.trim(),
+          );
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("User saved successfully!")));
+      // ✅ SAVE EXTRA DATA TO FIRESTORE
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(userCredential.user!.uid)
+          .set({
+            'name': nameController.text.trim(),
+            'phone': phoneController.text.trim(),
+            'email': emailController.text.trim(),
+            'createdAt': Timestamp.now(),
+          });
 
-      // ✅ NAVIGATION (WORKS IF ROUTE EXISTS)
+      // ✅ NAVIGATION
       Navigator.pushReplacementNamed(context, '/home');
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      }
     }
   }
 
-  // 🔹 SIGN IN FUNCTION
-  void signInUser() {
+  // 🔹 SIGN IN FUNCTION (REAL LOGIN)
+  Future<void> signInUser() async {
     if (emailController.text.isEmpty || passwordController.text.isEmpty) {
       ScaffoldMessenger.of(
         context,
@@ -80,7 +89,23 @@ class _LoginScreenState extends State<LoginScreen>
       return;
     }
 
-    Navigator.pushReplacementNamed(context, '/home');
+    try {
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: emailController.text.trim(),
+        password: passwordController.text.trim(),
+      );
+
+      Navigator.pushReplacementNamed(context, '/home');
+    } catch (e) {
+      if (context.mounted) {
+        String errorMessage = "Login failed: $e";
+        if (e.toString().contains('invalid-credential') || e.toString().contains('user-not-found')) {
+          errorMessage = "Account not found. Please Sign Up first!";
+        }
+        
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(errorMessage)));
+      }
+    }
   }
 
   @override

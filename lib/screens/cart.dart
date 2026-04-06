@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 
 class CartScreen extends StatefulWidget {
   final List<Map<String, dynamic>> cartItems;
@@ -138,8 +140,31 @@ class _CartScreenState extends State<CartScreen> {
                               context,
                               '/payment',
                               arguments: {"cart": cart, "total": totalPrice,
-                              "onConfirm": () {
-                                print("Order confirmed!");
+                              "onConfirm": () async {
+                                try {
+                                  print("Order confirmed!");
+                                  await FirebaseFirestore.instance.collection('orders').add({
+                                    'items': cart,
+                                    'totalPrice': totalPrice,
+                                    'createdAt': Timestamp.now(),
+                                  });
+
+                                  // Show the notification AFTER saving to Firebase
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(content: Text("Order saved successfully! ✅")),
+                                    );
+                                    
+                                    // Take the user back to the home screen
+                                    Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text("Failed to save order: $e")),
+                                    );
+                                  }
+                                }
                               }
                               },
                             );

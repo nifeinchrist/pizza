@@ -93,11 +93,7 @@ class PaymentScreen extends StatelessWidget {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: () {
-                  onConfirm(); // Save to Firebase
-
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text("Order saved! ✅")),
-                  );
+                  onConfirm(); // This will save to Firebase, show the message, and navigate automatically
                 },
                 style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
                 child: const Text("I Have Paid ✅"),
